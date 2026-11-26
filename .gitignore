@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+.pytest_cache/
+
+# Node / Next.js
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+.env
+.env.local
+
+# Local database and generated media storage
+storage/uploads/*
+storage/frames/*
+storage/audio/*
+storage/exports/*
+storage/music/*
+storage/temp/*
+storage/*.db
+storage/*.db-shm
+storage/*.db-wal
+!storage/uploads/.gitkeep
+!storage/frames/.gitkeep
+!storage/audio/.gitkeep
+!storage/exports/.gitkeep
+!storage/music/.gitkeep
+!storage/temp/.gitkeep
+
+# Logs
+*.log
