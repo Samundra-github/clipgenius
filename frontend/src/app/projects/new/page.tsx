@@ -13,6 +13,7 @@ export default function NewProjectPage() {
   const [url, setUrl] = useState("");
   const [progress, setProgress] = useState(0);
   const [speed, setSpeed] = useState(0);
+  const [uploadedBytes, setUploadedBytes] = useState(0);
   const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -23,16 +24,18 @@ export default function NewProjectPage() {
     setError(null);
     setBusy(true);
     setProgress(0);
-    setStatusMsg("Uploading video in 8 MB chunks...");
+    setUploadedBytes(0);
+    setStatusMsg("Uploading video in 64 MB parallel chunks...");
 
     try {
       const proj = await api.uploadFileChunked(
         file,
         projectName || file.name.replace(/\.[^/.]+$/, ""),
-        (pct, mbps) => {
+        (pct, mbps, bytes) => {
           setProgress(pct);
           setSpeed(mbps);
-          if (pct >= 95) setStatusMsg("Extracting metadata with FFprobe...");
+          setUploadedBytes(bytes);
+          if (pct >= 95) setStatusMsg("Assembling file & extracting metadata with FFprobe...");
         }
       );
       router.push(`/projects/${proj.id}`);
@@ -144,7 +147,7 @@ export default function NewProjectPage() {
                   {file.name}
                 </div>
                 <div className="text-xs text-zinc-400">
-                  {formatBytes(file.size)} • Ready for chunked upload
+                  {formatBytes(file.size)} • Ready for 64 MB parallel chunked upload (up to 100 GB default)
                 </div>
               </div>
             ) : (
@@ -154,7 +157,7 @@ export default function NewProjectPage() {
                   Click to choose a video file
                 </div>
                 <div className="text-xs text-zinc-500">
-                  Supports MP4, MOV, MKV, WebM and all FFmpeg-compatible formats
+                  Supports multi-hour recordings (100 GB limit, configurable unlimited) in MP4, MOV, MKV, WebM
                 </div>
               </div>
             )}
@@ -165,6 +168,7 @@ export default function NewProjectPage() {
               <div className="flex justify-between text-xs">
                 <span className="text-zinc-300">{statusMsg}</span>
                 <span className="text-violet-400 font-semibold">
+                  {file ? `${formatBytes(uploadedBytes)} / ${formatBytes(file.size)} • ` : ""}
                   {progress}% {speed > 0 ? `(${speed.toFixed(1)} MB/s)` : ""}
                 </span>
               </div>

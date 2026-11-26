@@ -41,12 +41,13 @@ def init_chunk_upload(req: ChunkUploadInitRequest, db: Session = Depends(get_db)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
-    max_bytes = settings.MAX_UPLOAD_MB * 1024 * 1024
-    if req.total_size > max_bytes:
-        raise HTTPException(
-            status_code=413,
-            detail=f"File size exceeds configured MAX_UPLOAD_MB ({settings.MAX_UPLOAD_MB} MB).",
-        )
+    if settings.MAX_UPLOAD_MB > 0:
+        max_bytes = settings.MAX_UPLOAD_MB * 1024 * 1024
+        if req.total_size > max_bytes:
+            raise HTTPException(
+                status_code=413,
+                detail=f"File size exceeds configured MAX_UPLOAD_MB ({settings.MAX_UPLOAD_MB} MB).",
+            )
 
     if req.project_id:
         proj = db.get(Project, req.project_id)
@@ -100,7 +101,7 @@ async def upload_chunk(
     written = 0
     async with aiofiles.open(chunk_path, "wb") as out:
         while True:
-            buf = await file.read(1024 * 1024)
+            buf = await file.read(4 * 1024 * 1024)
             if not buf:
                 break
             await out.write(buf)
@@ -191,14 +192,14 @@ async def direct_upload(
     dest_path = proj_dir / f"source{ext}"
 
     total_written = 0
-    max_bytes = settings.MAX_UPLOAD_MB * 1024 * 1024
+    max_bytes = settings.MAX_UPLOAD_MB * 1024 * 1024 if settings.MAX_UPLOAD_MB > 0 else 0
     async with aiofiles.open(dest_path, "wb") as out:
         while True:
-            buf = await file.read(1024 * 1024)
+            buf = await file.read(4 * 1024 * 1024)
             if not buf:
                 break
             total_written += len(buf)
-            if total_written > max_bytes:
+            if max_bytes > 0 and total_written > max_bytes:
                 raise HTTPException(status_code=413, detail="Uploaded file exceeds limit.")
             await out.write(buf)
 

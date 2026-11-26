@@ -27,8 +27,8 @@ class Settings(BaseSettings):
     MAX_LOCAL_WORKERS: int = 2
     REDIS_URL: str = "redis://localhost:6379/0"
 
-    MAX_UPLOAD_MB: int = 10240
-    CHUNK_SIZE_MB: int = 8
+    MAX_UPLOAD_MB: int = 102400  # 100 GB default (set 0 for unlimited)
+    CHUNK_SIZE_MB: int = 64
     TEMP_CLEANUP_HOURS: int = 24
 
     FFMPEG_BIN: str = "ffmpeg"

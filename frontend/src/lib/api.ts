@@ -89,9 +89,9 @@ export const api = {
   async uploadFileChunked(
     file: File,
     projectName: string,
-    onProgress: (pct: number, speedMBs: number) => void
+    onProgress: (pct: number, speedMBs: number, uploadedBytes: number) => void
   ): Promise<Project> {
-    const chunkSize = 8 * 1024 * 1024;
+    const chunkSize = 64 * 1024 * 1024; // 64 MB chunks for large multi-GB recordings
     const totalChunks = Math.max(1, Math.ceil(file.size / chunkSize));
     const initRes = await req<{ upload_id: string; project_id: string }>(
       "/api/uploads/init",
@@ -108,33 +108,53 @@ export const api = {
 
     const startTime = performance.now();
     let uploadedBytes = 0;
+    let nextIndex = 0;
+    const concurrency = Math.min(4, totalChunks);
 
-    for (let i = 0; i < totalChunks; i++) {
-      const start = i * chunkSize;
+    const uploadOne = async (idx: number) => {
+      const start = idx * chunkSize;
       const end = Math.min(file.size, start + chunkSize);
       const blob = file.slice(start, end);
-      const fd = new FormData();
-      fd.append("file", blob, `chunk_${i}.part`);
 
-      const chunkRes = await fetch(
-        `${API_BASE}/api/uploads/${initRes.upload_id}/chunk?index=${i}`,
-        { method: "PUT", body: fd }
-      );
-      if (!chunkRes.ok) {
-        const err = await chunkRes.json().catch(() => ({}));
-        throw new Error(err.detail || `Chunk ${i} upload failed`);
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const fd = new FormData();
+        fd.append("file", blob, `chunk_${idx}.part`);
+        const chunkRes = await fetch(
+          `${API_BASE}/api/uploads/${initRes.upload_id}/chunk?index=${idx}`,
+          { method: "PUT", body: fd }
+        );
+        if (chunkRes.ok) {
+          uploadedBytes += end - start;
+          const elapsedSec = Math.max(0.1, (performance.now() - startTime) / 1000);
+          const speedMBs = uploadedBytes / (1024 * 1024) / elapsedSec;
+          onProgress(
+            Math.round((uploadedBytes / file.size) * 95),
+            speedMBs,
+            uploadedBytes
+          );
+          return;
+        }
+        if (attempt === 2) {
+          const err = await chunkRes.json().catch(() => ({}));
+          throw new Error(err.detail || `Chunk ${idx} upload failed`);
+        }
+        await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
       }
-      uploadedBytes += end - start;
-      const elapsedSec = Math.max(0.1, (performance.now() - startTime) / 1000);
-      const speedMBs = uploadedBytes / (1024 * 1024) / elapsedSec;
-      onProgress(Math.round((uploadedBytes / file.size) * 95), speedMBs);
-    }
+    };
+
+    const workers = Array.from({ length: concurrency }, async () => {
+      while (nextIndex < totalChunks) {
+        const idx = nextIndex++;
+        await uploadOne(idx);
+      }
+    });
+    await Promise.all(workers);
 
     const completed = await req<Project>(
       `/api/uploads/${initRes.upload_id}/complete`,
       { method: "POST" }
     );
-    onProgress(100, 0);
+    onProgress(100, 0, file.size);
     return completed;
   },
 
