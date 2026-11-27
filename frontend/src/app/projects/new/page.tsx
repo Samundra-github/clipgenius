@@ -11,6 +11,7 @@ export default function NewProjectPage() {
   const [projectName, setProjectName] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [url, setUrl] = useState("");
+  const [quality, setQuality] = useState("720p");
   const [progress, setProgress] = useState(0);
   const [speed, setSpeed] = useState(0);
   const [uploadedBytes, setUploadedBytes] = useState(0);
@@ -55,7 +56,8 @@ export default function NewProjectPage() {
     try {
       const { project, task } = await api.importUrl(
         url.trim(),
-        projectName || undefined
+        projectName || undefined,
+        quality
       );
       let current = task;
       while (current.status === "queued" || current.status === "running") {
@@ -223,6 +225,21 @@ export default function NewProjectPage() {
               Only authorized/public URLs are supported. Restricted or
               authenticated streams require local upload.
             </p>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-zinc-300 mb-1.5">
+              Download Quality
+            </label>
+            <select
+              value={quality}
+              onChange={(e) => setQuality(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-800 text-sm text-white focus:outline-none focus:border-violet-500"
+            >
+              <option value="720p">720p Fast (Recommended for 1h+ livestreams)</option>
+              <option value="1080p">1080p HD (Larger file, slower import)</option>
+              <option value="best">Best Available</option>
+            </select>
           </div>
 
           {busy && (

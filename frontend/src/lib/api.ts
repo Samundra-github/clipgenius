@@ -80,10 +80,10 @@ export const api = {
   deleteProject: (id: string) =>
     req<{ deleted: boolean }>(`/api/projects/${id}`, { method: "DELETE" }),
 
-  importUrl: (url: string, name?: string) =>
+  importUrl: (url: string, name?: string, quality = "720p") =>
     req<{ project: Project; task: BackgroundTask }>("/api/projects/import-url", {
       method: "POST",
-      body: JSON.stringify({ url, name }),
+      body: JSON.stringify({ url, name, quality }),
     }),
 
   async uploadFileChunked(
@@ -207,7 +207,12 @@ export const api = {
   // Milestone 3+: AI Analysis, Clips, Exports
   analyzeProject: (
     projectId: string,
-    opts?: { target_duration?: number; max_highlights?: number; whisper_model?: string }
+    opts?: {
+      target_duration?: number;
+      max_highlights?: number;
+      whisper_model?: string;
+      full_transcribe?: boolean;
+    }
   ) =>
     req<BackgroundTask>(`/api/projects/${projectId}/analyze`, {
       method: "POST",

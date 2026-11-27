@@ -60,6 +60,7 @@ def analyze_project(
             "target_duration": req.target_duration,
             "max_highlights": req.max_highlights,
             "whisper_model": req.whisper_model,
+            "full_transcribe": req.full_transcribe,
         },
     )
 

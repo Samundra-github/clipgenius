@@ -71,6 +71,11 @@ def get_project_waveform(
     proj = _require_project_video(db, project_id)
     if not proj.audio_codec:
         return {"start_sec": start, "end_sec": end or proj.duration_sec, "duration_sec": proj.duration_sec, "peaks": [0.0] * bins}
+    settings = get_settings()
+    cached_wav = settings.audio_dir / project_id / "source_16k.wav"
+    if proj.duration_sec > 300.0 and not cached_wav.exists():
+        # Avoid blocking page load on multi-hour WAV extraction; populated automatically once AI analysis runs
+        return {"start_sec": start, "end_sec": end or proj.duration_sec, "duration_sec": proj.duration_sec, "peaks": [], "pending": True}
     wav = get_or_extract_project_wav(project_id, proj.file_path)
     e = None if end <= start else end
     return compute_waveform(wav, start_sec=start, end_sec=e, bins=bins)

@@ -18,6 +18,14 @@ def validate_import_url(url: str) -> str:
     return url.strip()
 
 
+def _format_for_quality(quality: str) -> str:
+    if quality == "720p":
+        return "bv*[height<=720][ext=mp4]+ba[ext=m4a]/b[height<=720][ext=mp4]/bv*[height<=720]+ba/b[height<=720]/b[ext=mp4]/b"
+    if quality == "1080p":
+        return "bv*[height<=1080][ext=mp4]+ba[ext=m4a]/b[height<=1080][ext=mp4]/bv*[height<=1080]+ba/b[height<=1080]/b[ext=mp4]/b"
+    return "bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/b"
+
+
 def run_url_import_task(
     task_id: str,
     payload: Dict[str, Any],
@@ -29,11 +37,12 @@ def run_url_import_task(
     settings = get_settings()
     project_id = payload["project_id"]
     url = validate_import_url(payload["url"])
+    quality = str(payload.get("quality") or "720p")
 
     proj_dir = settings.uploads_dir / project_id
     proj_dir.mkdir(parents=True, exist_ok=True)
 
-    progress_cb(5, "Inspecting URL", "Checking video source metadata...")
+    progress_cb(5, "Inspecting URL", f"Checking video source metadata ({quality})...")
 
     def _hook(d):
         if is_cancelled():
@@ -43,16 +52,24 @@ def run_url_import_task(
             total = d.get("total_bytes") or d.get("total_bytes_estimate") or 0
             downloaded = d.get("downloaded_bytes") or 0
             pct = 10 + int((downloaded / total) * 75) if total > 0 else 40
-            progress_cb(min(85, pct), "Downloading video", f"Downloaded {downloaded // (1024*1024)} MB")
+            speed = d.get("speed") or 0
+            spd_str = f" @ {speed / (1024*1024):.1f} MB/s" if speed else ""
+            progress_cb(min(85, pct), "Downloading video", f"Downloaded {downloaded // (1024*1024)} MB{spd_str}")
         elif status == "finished":
-            progress_cb(88, "Finalizing", "Download complete, probing metadata...")
+            progress_cb(88, "Finalizing", "Download complete, merging streams...")
 
     out_tmpl = str(proj_dir / "source.%(ext)s")
     ydl_opts = {
         "outtmpl": out_tmpl,
-        "format": "bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/b",
+        "format": _format_for_quality(quality),
         "merge_output_format": "mp4",
         "noplaylist": True,
+        "concurrent_fragment_downloads": 4,
+        "writesubtitles": True,
+        "writeautomaticsub": True,
+        "subtitleslangs": ["en"],
+        "subtitlesformat": "json3/vtt",
+        "ignoreerrors": "only_download",
         "quiet": True,
         "no_warnings": True,
         "progress_hooks": [_hook],
@@ -67,10 +84,13 @@ def run_url_import_task(
                 if mp4_candidate.exists():
                     downloaded_path = mp4_candidate
             if not downloaded_path.exists():
-                files = [p for p in proj_dir.iterdir() if p.is_file()]
-                if not files:
+                media_files = [
+                    p for p in proj_dir.iterdir()
+                    if p.is_file() and p.suffix.lower() in (".mp4", ".mkv", ".webm", ".mov")
+                ]
+                if not media_files:
                     raise RuntimeError("No media file produced by URL importer.")
-                downloaded_path = files[0]
+                downloaded_path = media_files[0]
     except Exception as exc:
         msg = str(exc)
         if "Sign in" in msg or "403" in msg or "Private" in msg or "members-only" in msg.lower():

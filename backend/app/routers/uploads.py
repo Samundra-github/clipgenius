@@ -250,7 +250,7 @@ def import_video_url(req: ImportUrlRequest, db: Session = Depends(get_db)):
     task = submit_task(
         task_type="import_url",
         project_id=proj.id,
-        payload={"project_id": proj.id, "url": valid_url},
+        payload={"project_id": proj.id, "url": valid_url, "quality": req.quality},
     )
     return {
         "project": serialize_project(db, proj),

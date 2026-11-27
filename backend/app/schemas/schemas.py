@@ -45,6 +45,7 @@ class ProjectOut(BaseModel):
 class ImportUrlRequest(BaseModel):
     url: str = Field(..., min_length=8)
     name: Optional[str] = None
+    quality: str = Field("720p", pattern="^(720p|1080p|best)$")
 
 
 class ChunkUploadInitRequest(BaseModel):
@@ -95,6 +96,7 @@ class AnalyzeRequest(BaseModel):
     target_duration: float = Field(45.0, ge=10.0, le=180.0)
     max_highlights: int = Field(8, ge=1, le=25)
     whisper_model: Optional[str] = None
+    full_transcribe: bool = False
 
 
 class HighlightCreateRequest(BaseModel):

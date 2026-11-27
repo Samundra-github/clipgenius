@@ -45,6 +45,7 @@ export default function ProjectWorkspacePage() {
   const [sortMode, setSortMode] = useState("score");
   const [targetDur, setTargetDur] = useState(45);
   const [maxHighlights, setMaxHighlights] = useState(6);
+  const [fullTranscribe, setFullTranscribe] = useState(false);
   const [analyzeTask, setAnalyzeTask] = useState<BackgroundTask | null>(null);
   const [previewEndSec, setPreviewEndSec] = useState<number | null>(null);
   const [showManualForm, setShowManualForm] = useState(false);
@@ -157,6 +158,7 @@ export default function ProjectWorkspacePage() {
     const task = await api.analyzeProject(projectId, {
       target_duration: targetDur,
       max_highlights: maxHighlights,
+      full_transcribe: fullTranscribe,
     });
     setAnalyzeTask(task);
   };
@@ -358,20 +360,43 @@ export default function ProjectWorkspacePage() {
                 />
               </div>
             </div>
-            <button
-              onClick={handleAnalyze}
-              disabled={!project.file_path || analyzeTask?.status === "running"}
-              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-blue-600 hover:from-violet-500 hover:to-blue-500 disabled:opacity-40 text-xs font-semibold text-white flex items-center justify-center gap-2"
-            >
-              {analyzeTask?.status === "running" ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <Sparkles className="w-4 h-4" />
+            <label className="flex items-center gap-2 text-[11px] text-zinc-400">
+              <input
+                type="checkbox"
+                checked={fullTranscribe}
+                onChange={(e) => setFullTranscribe(e.target.checked)}
+                className="accent-violet-500"
+              />
+              Force full-stream Whisper (slower on 1h+ VODs; off = Fast Smart Scan)
+            </label>
+            <div className="flex gap-2">
+              <button
+                onClick={handleAnalyze}
+                disabled={!project.file_path || analyzeTask?.status === "running"}
+                className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-blue-600 hover:from-violet-500 hover:to-blue-500 disabled:opacity-40 text-xs font-semibold text-white flex items-center justify-center gap-2"
+              >
+                {analyzeTask?.status === "running" ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Sparkles className="w-4 h-4" />
+                )}
+                {analyzeTask?.status === "running"
+                  ? "Analyzing..."
+                  : "Analyze Full Video with AI"}
+              </button>
+              {analyzeTask && (analyzeTask.status === "running" || analyzeTask.status === "queued") && (
+                <button
+                  onClick={async () => {
+                    await api.cancelTask(analyzeTask.id);
+                    const u = await api.getTask(analyzeTask.id);
+                    setAnalyzeTask(u);
+                  }}
+                  className="px-3 py-2.5 rounded-xl bg-red-950/60 border border-red-500/40 text-xs text-red-200 hover:bg-red-900/60"
+                >
+                  Cancel
+                </button>
               )}
-              {analyzeTask?.status === "running"
-                ? "Analyzing Full Video..."
-                : "Analyze Full Video with AI"}
-            </button>
+            </div>
             {analyzeTask && (
               <div className="text-xs space-y-1.5 pt-1">
                 <div className="flex justify-between text-zinc-300">
