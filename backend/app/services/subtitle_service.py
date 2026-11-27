@@ -213,6 +213,61 @@ def generate_clip_subtitles(
     return sub_cfg
 
 
+def sync_segment_words_with_text(seg: Dict[str, Any]) -> Dict[str, Any]:
+    """Ensures word-level timestamps stay synchronized whenever a user edits seg['text']."""
+    raw_text = re.sub(r"\s+", " ", str(seg.get("text") or "").strip())
+    if not raw_text:
+        return {**seg, "text": "", "words": []}
+
+    new_tokens = raw_text.split(" ")
+    old_words = list(seg.get("words") or [])
+    old_tokens = [str(w.get("word") or "").strip() for w in old_words if str(w.get("word") or "").strip()]
+
+    if old_tokens == new_tokens:
+        return {**seg, "text": raw_text}
+
+    seg_start = float(seg.get("start", 0.0))
+    seg_end = max(seg_start + 0.15, float(seg.get("end", seg_start + 0.5)))
+
+    if len(old_words) == len(new_tokens) and len(old_words) > 0:
+        synced_words = [
+            {
+                "word": tok,
+                "start": round(float(old_words[i].get("start", seg_start)), 3),
+                "end": round(float(old_words[i].get("end", seg_end)), 3),
+            }
+            for i, tok in enumerate(new_tokens)
+        ]
+        return {**seg, "text": raw_text, "words": synced_words}
+
+    # Distribute [seg_start, seg_end] across edited tokens proportionally by character weight
+    weights = [max(1, len(tok)) for tok in new_tokens]
+    total_w = float(sum(weights))
+    span = seg_end - seg_start
+    synced_words = []
+    cur = seg_start
+    for tok, w in zip(new_tokens, weights):
+        dur = span * (w / total_w)
+        nxt = min(seg_end, cur + dur)
+        synced_words.append({
+            "word": tok,
+            "start": round(cur, 3),
+            "end": round(max(cur + 0.06, nxt), 3),
+        })
+        cur = nxt
+    if synced_words:
+        synced_words[-1]["end"] = round(seg_end, 3)
+
+    return {**seg, "text": raw_text, "words": synced_words}
+
+
+def normalize_subtitles_json(subtitles_json: Dict[str, Any]) -> Dict[str, Any]:
+    raw_segs = subtitles_json.get("segments") or []
+    synced = [sync_segment_words_with_text(s) for s in raw_segs]
+    synced = [s for s in synced if s.get("text")]
+    return {**subtitles_json, "segments": synced}
+
+
 def resync_subtitles_for_trim(
     subtitles_json: Dict[str, Any],
     old_start: float,
@@ -313,7 +368,10 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     pop_anim = subtitles_config.get("animation", "pop") == "pop"
     preset = subtitles_config.get("preset", "gaming")
 
-    for seg in subtitles_config.get("segments", []):
+    for raw_seg in subtitles_config.get("segments", []):
+        seg = sync_segment_words_with_text(raw_seg)
+        if not seg.get("text"):
+            continue
         words = seg.get("words") or []
         if preset == "word_by_word" and words:
             for w in words:

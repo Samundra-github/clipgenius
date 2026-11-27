@@ -462,6 +462,29 @@ export default function VideoEditorPage() {
   };
 
   const handleExport = async () => {
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    await api.updateClip(clip.id, {
+      name: clip.name,
+      start_sec: clip.start_sec,
+      end_sec: clip.end_sec,
+      layout: clip.layout,
+      aspect_ratio: clip.aspect_ratio,
+      output_width: clip.output_width,
+      output_height: clip.output_height,
+      split_preset: clip.split_preset,
+      split_ratio: clip.split_ratio,
+      facecam_crop_json: clip.facecam_crop_json,
+      gameplay_crop_json: clip.gameplay_crop_json,
+      composition_json: clip.composition_json,
+      keyframes_json: clip.keyframes_json,
+      subtitles_json: clip.subtitles_json,
+      audio_json: clip.audio_json,
+    });
+    setSaveState("saved");
+
     const res = await api.exportClip(clip.id, {
       preset: exportPreset,
       width: exportPreset === "custom" ? customW : undefined,
@@ -933,6 +956,37 @@ export default function VideoEditorPage() {
 
                   {/* Manual Caption Segment Editing */}
                   <div className="space-y-2 max-h-56 overflow-y-auto pt-2 border-t border-zinc-800">
+                    <div className="flex items-center justify-between text-xs pb-1">
+                      <span className="text-zinc-400 font-medium">
+                        Caption Lines ({(clip.subtitles_json.segments || []).length})
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const segs = [...(clip.subtitles_json.segments || [])];
+                          const clipDur = Math.max(1, clip.end_sec - clip.start_sec);
+                          const start = Math.min(clipDur - 0.5, Number(playheadRel.toFixed(2)));
+                          const end = Math.min(clipDur, Number((start + 2.0).toFixed(2)));
+                          segs.push({
+                            id: `cap_${Date.now()}`,
+                            start,
+                            end,
+                            text: "New caption",
+                            words: [
+                              { word: "New", start, end: (start + end) / 2 },
+                              { word: "caption", start: (start + end) / 2, end },
+                            ],
+                          });
+                          segs.sort((a, b) => a.start - b.start);
+                          applyPatch({
+                            subtitles_json: { ...clip.subtitles_json, enabled: true, segments: segs },
+                          });
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200"
+                      >
+                        + Add Caption
+                      </button>
+                    </div>
                     {(clip.subtitles_json.segments || []).map((seg, idx) => (
                       <div key={seg.id} className="flex items-center gap-2 text-xs">
                         <span className="font-mono text-zinc-500 w-24 shrink-0">
@@ -941,8 +995,29 @@ export default function VideoEditorPage() {
                         <input
                           value={seg.text}
                           onChange={(e) => {
+                            const newText = e.target.value;
+                            const tokens = newText.trim().split(/\s+/).filter(Boolean);
+                            const oldWords = seg.words || [];
+                            let nextWords = oldWords;
+                            if (tokens.length === 0) {
+                              nextWords = [];
+                            } else if (tokens.length === oldWords.length) {
+                              nextWords = tokens.map((tok, wi) => ({
+                                word: tok,
+                                start: oldWords[wi].start,
+                                end: oldWords[wi].end,
+                              }));
+                            } else {
+                              const span = Math.max(0.15, seg.end - seg.start);
+                              const dt = span / tokens.length;
+                              nextWords = tokens.map((tok, wi) => ({
+                                word: tok,
+                                start: Number((seg.start + wi * dt).toFixed(3)),
+                                end: Number((seg.start + (wi + 1) * dt).toFixed(3)),
+                              }));
+                            }
                             const segs = [...clip.subtitles_json.segments];
-                            segs[idx] = { ...seg, text: e.target.value };
+                            segs[idx] = { ...seg, text: newText, words: nextWords };
                             applyPatch({
                               subtitles_json: {
                                 ...clip.subtitles_json,
@@ -952,6 +1027,19 @@ export default function VideoEditorPage() {
                           }}
                           className="flex-1 px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-white"
                         />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const segs = clip.subtitles_json.segments.filter((_, i) => i !== idx);
+                            applyPatch({
+                              subtitles_json: { ...clip.subtitles_json, segments: segs },
+                            });
+                          }}
+                          className="p-1.5 rounded-lg text-zinc-500 hover:text-red-400"
+                          title="Delete caption line"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
                       </div>
                     ))}
                   </div>

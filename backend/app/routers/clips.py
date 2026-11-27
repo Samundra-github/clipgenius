@@ -24,6 +24,7 @@ from app.services.media_service import sanitize_filename, to_media_url, validate
 from app.services.subtitle_service import (
     SUBTITLE_PRESETS,
     generate_clip_subtitles,
+    normalize_subtitles_json,
     resync_subtitles_for_trim,
 )
 from app.services.video_engine import extract_frame
@@ -154,7 +155,7 @@ def update_clip(clip_id: str, req: ClipUpdateRequest, db: Session = Depends(get_
     if req.tracking_warnings_json is not None:
         clip.tracking_warnings_json = req.tracking_warnings_json
     if req.subtitles_json is not None:
-        clip.subtitles_json = req.subtitles_json
+        clip.subtitles_json = normalize_subtitles_json(req.subtitles_json)
     if req.audio_json is not None:
         clip.audio_json = req.audio_json
 
@@ -354,7 +355,7 @@ def update_subtitles_endpoint(
     clip = db.get(ClipProject, clip_id)
     if not clip:
         raise HTTPException(status_code=404, detail="Clip not found")
-    clip.subtitles_json = req.subtitles_json
+    clip.subtitles_json = normalize_subtitles_json(req.subtitles_json)
     db.commit()
     db.refresh(clip)
     return clip

@@ -68,15 +68,30 @@ def test_milestone6_subtitles_and_audio():
                 txt = ass_out.read_text(encoding="utf-8")
                 assert "[V4+ Styles]" in txt and "Dialogue:" in txt
 
-            # 3. Manual subtitle text edit
+            # 3. Manual subtitle text edit (even if caller left stale words array, backend syncs & ASS uses edited text)
             edited_segs = list(subs["segments"])
-            edited_segs[0]["text"] = "Edited viral caption!"
+            old_first_text = edited_segs[0]["text"]
+            edited_segs[0] = {**edited_segs[0], "text": "Edited viral caption!"}
             patch_sub = client.patch(
                 f"/api/clips/{clip_id}/subtitles",
                 json={"subtitles_json": {**subs, "segments": edited_segs}},
             )
             assert patch_sub.status_code == 200
-            assert patch_sub.json()["subtitles_json"]["segments"][0]["text"] == "Edited viral caption!"
+            patched_subs = patch_sub.json()["subtitles_json"]
+            assert patched_subs["segments"][0]["text"] == "Edited viral caption!"
+            assert [w["word"] for w in patched_subs["segments"][0]["words"]] == [
+                "Edited", "viral", "caption!"
+            ]
+
+            for p_name in ("gaming", "word_by_word"):
+                ass_edit = settings.temp_dir / f"test_edited_{p_name}.ass"
+                build_ass_file({**patched_subs, "preset": p_name}, 1080, 1920, ass_edit)
+                ass_txt = ass_edit.read_text(encoding="utf-8")
+                assert "Edited" in ass_txt and "caption!" in ass_txt
+                if old_first_text.strip() and old_first_text.strip().lower() not in "edited viral caption!":
+                    first_old_word = old_first_text.strip().split()[0]
+                    if first_old_word not in ("Edited", "viral", "caption!"):
+                        assert first_old_word not in ass_txt.split("[Events]", 1)[1].splitlines()[1]
 
             # 4. Verify trim re-synchronization shifts subtitle timestamps cleanly
             old_first_start = edited_segs[0]["start"]
