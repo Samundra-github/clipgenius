@@ -1,17 +1,52 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, Cpu, Save } from "lucide-react";
-import { api } from "@/lib/api";
+import { Check, Cpu, Globe, RotateCcw, Save } from "lucide-react";
+import {
+  api,
+  getApiBase,
+  getApiBaseOverride,
+  setApiBaseOverride,
+} from "@/lib/api";
 import type { AppSettings } from "@/lib/types";
 
 export default function SettingsPage() {
   const [settings, setSettings] = useState<AppSettings | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [apiUrlInput, setApiUrlInput] = useState("");
+  const [apiSaved, setApiSaved] = useState(false);
+
+  const loadSettings = () => {
+    setLoadError(null);
+    api
+      .getSettings()
+      .then(setSettings)
+      .catch((err) => {
+        setLoadError(err instanceof Error ? err.message : "Backend unreachable");
+      });
+  };
 
   useEffect(() => {
-    api.getSettings().then(setSettings).catch(console.error);
+    setApiUrlInput(getApiBaseOverride());
+    loadSettings();
   }, []);
+
+  const handleSaveApiUrl = (e: React.FormEvent) => {
+    e.preventDefault();
+    setApiBaseOverride(apiUrlInput);
+    setApiSaved(true);
+    setTimeout(() => setApiSaved(false), 2000);
+    loadSettings();
+  };
+
+  const handleResetApiUrl = () => {
+    setApiUrlInput("");
+    setApiBaseOverride("");
+    setApiSaved(true);
+    setTimeout(() => setApiSaved(false), 2000);
+    loadSettings();
+  };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -27,20 +62,65 @@ export default function SettingsPage() {
     setTimeout(() => setSaved(false), 2000);
   };
 
-  if (!settings) {
-    return <div className="p-8 text-sm text-zinc-400">Loading settings...</div>;
-  }
-
   return (
     <div className="p-8 max-w-4xl mx-auto space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-white">Settings</h1>
         <p className="text-sm text-zinc-400 mt-1">
-          Configure AI speech & scoring providers, FFmpeg hardware acceleration,
-          and defaults. API secrets are loaded solely from environment
-          variables.
+          Configure backend server connection, AI speech & scoring providers,
+          FFmpeg hardware acceleration, and defaults.
         </p>
       </div>
+
+      <form
+        onSubmit={handleSaveApiUrl}
+        className="bg-panel border border-borderSubtle rounded-2xl p-6 space-y-4"
+      >
+        <div className="flex items-center gap-2 text-sm font-semibold text-white">
+          <Globe className="w-4 h-4 text-violet-400" /> Backend Server URL
+        </div>
+        <p className="text-xs text-zinc-400">
+          Point this web UI at any deployed ClipGenius AI backend (for example{" "}
+          <code className="text-zinc-200">https://your-backend.onrender.com</code>{" "}
+          or <code className="text-zinc-200">http://127.0.0.1:8010</code>).
+          Leave blank to use same-origin <code className="text-zinc-200">/api</code>{" "}
+          proxy or <code className="text-zinc-200">NEXT_PUBLIC_API_URL</code>.
+          Active base:{" "}
+          <code className="text-violet-300">{getApiBase() || "(same-origin)"}</code>
+        </p>
+        <div className="flex flex-col sm:flex-row gap-3">
+          <input
+            type="url"
+            placeholder="https://your-clipgenius-backend.onrender.com"
+            value={apiUrlInput}
+            onChange={(e) => setApiUrlInput(e.target.value)}
+            className="flex-1 px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-sm text-white placeholder:text-zinc-500"
+          />
+          <button
+            type="submit"
+            className="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-sm font-semibold inline-flex items-center justify-center gap-2"
+          >
+            {apiSaved ? <Check className="w-4 h-4" /> : <Save className="w-4 h-4" />}
+            {apiSaved ? "Applied" : "Apply URL"}
+          </button>
+          <button
+            type="button"
+            onClick={handleResetApiUrl}
+            className="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-sm font-medium inline-flex items-center justify-center gap-2"
+          >
+            <RotateCcw className="w-4 h-4" /> Reset
+          </button>
+        </div>
+      </form>
+
+      {!settings ? (
+        <div className="bg-panel border border-borderSubtle rounded-2xl p-6 text-sm text-zinc-400">
+          {loadError
+            ? `Could not connect to backend (${loadError}). Set your Backend Server URL above or start the local backend on port 8010.`
+            : "Loading backend settings..."}
+        </div>
+      ) : (
+        <>
 
       <form
         onSubmit={handleSave}
@@ -166,6 +246,8 @@ export default function SettingsPage() {
           </div>
         </div>
       </div>
+        </>
+      )}
     </div>
   );
 }

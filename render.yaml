@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: clipgenius-ai-web
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: standard
+    healthCheckPath: /
+    envVars:
+      - key: INTERNAL_API_URL
+        value: http://127.0.0.1:8010
+      - key: PORT
+        value: 3000

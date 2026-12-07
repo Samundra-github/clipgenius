@@ -9,13 +9,50 @@ import type {
   TemplateRecord,
 } from "./types";
 
+export const API_STORAGE_KEY = "clipgenius_api_url";
+
+export function getApiBaseOverride(): string {
+  if (typeof window === "undefined") return "";
+  return (window.localStorage.getItem(API_STORAGE_KEY) || "")
+    .trim()
+    .replace(/\/+$/, "");
+}
+
+export function setApiBaseOverride(url: string): void {
+  if (typeof window === "undefined") return;
+  const cleaned = url.trim().replace(/\/+$/, "");
+  if (cleaned) {
+    window.localStorage.setItem(API_STORAGE_KEY, cleaned);
+  } else {
+    window.localStorage.removeItem(API_STORAGE_KEY);
+  }
+}
+
+export function getApiBase(): string {
+  const override = getApiBaseOverride();
+  if (override) return override;
+  const envUrl = (process.env.NEXT_PUBLIC_API_URL || "").trim().replace(/\/+$/, "");
+  if (envUrl) return envUrl;
+  if (typeof window !== "undefined") {
+    const host = window.location.hostname;
+    if (host === "localhost" || host === "127.0.0.1") {
+      return "http://127.0.0.1:8010";
+    }
+    return "";
+  }
+  return (process.env.INTERNAL_API_URL || "http://127.0.0.1:8010").replace(
+    /\/+$/,
+    ""
+  );
+}
+
 export const API_BASE =
   process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8010";
 
 export function mediaUrl(pathOrRelative?: string | null): string {
   if (!pathOrRelative) return "";
   if (pathOrRelative.startsWith("http")) return pathOrRelative;
-  return `${API_BASE}${pathOrRelative}`;
+  return `${getApiBase()}${pathOrRelative}`;
 }
 
 export function formatBytes(bytes: number): string {
@@ -42,7 +79,7 @@ export function formatTime(seconds: number): string {
 }
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, {
+  const res = await fetch(`${getApiBase()}${path}`, {
     ...init,
     headers: {
       ...(init?.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
@@ -120,7 +157,7 @@ export const api = {
         const fd = new FormData();
         fd.append("file", blob, `chunk_${idx}.part`);
         const chunkRes = await fetch(
-          `${API_BASE}/api/uploads/${initRes.upload_id}/chunk?index=${idx}`,
+          `${getApiBase()}/api/uploads/${initRes.upload_id}/chunk?index=${idx}`,
           { method: "PUT", body: fd }
         );
         if (chunkRes.ok) {
@@ -322,7 +359,7 @@ export const api = {
   async uploadBackgroundMusic(clipId: string, file: File): Promise<ClipProject> {
     const fd = new FormData();
     fd.append("file", file);
-    const res = await fetch(`${API_BASE}/api/clips/${clipId}/music`, {
+    const res = await fetch(`${getApiBase()}/api/clips/${clipId}/music`, {
       method: "POST",
       body: fd,
     });
