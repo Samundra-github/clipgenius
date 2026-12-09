@@ -18,6 +18,22 @@ def validate_import_url(url: str) -> str:
     return url.strip()
 
 
+class _YdlLogger:
+    def __init__(self) -> None:
+        self.errors: list[str] = []
+
+    def debug(self, msg: str) -> None:
+        pass
+
+    def warning(self, msg: str) -> None:
+        pass
+
+    def error(self, msg: str) -> None:
+        cleaned = str(msg).strip()
+        if cleaned:
+            self.errors.append(cleaned)
+
+
 def _format_for_quality(quality: str) -> str:
     if quality == "720p":
         return "bv*[height<=720][ext=mp4]+ba[ext=m4a]/b[height<=720][ext=mp4]/bv*[height<=720]+ba/b[height<=720]/b[ext=mp4]/b"
@@ -59,44 +75,74 @@ def run_url_import_task(
             progress_cb(88, "Finalizing", "Download complete, merging streams...")
 
     out_tmpl = str(proj_dir / "source.%(ext)s")
-    ydl_opts = {
-        "outtmpl": out_tmpl,
-        "format": _format_for_quality(quality),
-        "merge_output_format": "mp4",
-        "noplaylist": True,
-        "concurrent_fragment_downloads": 4,
-        "writesubtitles": True,
-        "writeautomaticsub": True,
-        "subtitleslangs": ["en"],
-        "subtitlesformat": "json3/vtt",
-        "ignoreerrors": "only_download",
-        "quiet": True,
-        "no_warnings": True,
-        "progress_hooks": [_hook],
-    }
 
-    try:
+    def _download_with_opts(with_subs: bool):
+        ydl_logger = _YdlLogger()
+        ydl_opts = {
+            "outtmpl": out_tmpl,
+            "format": _format_for_quality(quality),
+            "merge_output_format": "mp4",
+            "noplaylist": True,
+            "concurrent_fragment_downloads": 4,
+            "writesubtitles": with_subs,
+            "writeautomaticsub": with_subs,
+            "subtitleslangs": ["en"],
+            "subtitlesformat": "json3/vtt",
+            "ignoreerrors": False,
+            "logger": ydl_logger,
+            "quiet": True,
+            "no_warnings": True,
+            "progress_hooks": [_hook],
+        }
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             info = ydl.extract_info(url, download=True)
+            if not info:
+                raise RuntimeError(
+                    "; ".join(ydl_logger.errors)
+                    or "Could not extract video metadata from URL."
+                )
             downloaded_path = Path(ydl.prepare_filename(info))
-            if not downloaded_path.exists():
-                mp4_candidate = downloaded_path.with_suffix(".mp4")
-                if mp4_candidate.exists():
-                    downloaded_path = mp4_candidate
-            if not downloaded_path.exists():
-                media_files = [
-                    p for p in proj_dir.iterdir()
-                    if p.is_file() and p.suffix.lower() in (".mp4", ".mkv", ".webm", ".mov")
-                ]
-                if not media_files:
-                    raise RuntimeError("No media file produced by URL importer.")
-                downloaded_path = media_files[0]
+            return info, downloaded_path
+
+    try:
+        try:
+            info, downloaded_path = _download_with_opts(with_subs=True)
+        except Exception as sub_exc:
+            sub_msg = str(sub_exc).lower()
+            if "subtitle" in sub_msg or "429" in sub_msg:
+                logger.warning("Retrying URL import without subtitles after error: %s", sub_exc)
+                info, downloaded_path = _download_with_opts(with_subs=False)
+            else:
+                raise
+
+        if not downloaded_path.exists():
+            mp4_candidate = downloaded_path.with_suffix(".mp4")
+            if mp4_candidate.exists():
+                downloaded_path = mp4_candidate
+        if not downloaded_path.exists():
+            media_files = [
+                p for p in proj_dir.iterdir()
+                if p.is_file() and p.suffix.lower() in (".mp4", ".mkv", ".webm", ".mov")
+            ]
+            if not media_files:
+                raise RuntimeError("No media file produced by URL importer.")
+            downloaded_path = media_files[0]
     except Exception as exc:
         msg = str(exc)
-        if "Sign in" in msg or "403" in msg or "Private" in msg or "members-only" in msg.lower():
+        lower_msg = msg.lower()
+        if (
+            "not a bot" in lower_msg
+            or "cookies" in lower_msg
+            or "sign in" in lower_msg
+            or "403" in lower_msg
+            or "private" in lower_msg
+            or "members-only" in lower_msg
+        ):
             friendly = (
-                "This URL requires authentication or is restricted by the platform. "
-                "ClipGenius AI does not bypass platform access controls. Please download or upload an authorized local file."
+                "This URL was blocked or requires sign-in on the server "
+                "(YouTube frequently blocks cloud server IPs like Render). "
+                "ClipGenius AI does not bypass platform access controls. "
+                "Please upload the video file directly or run the backend locally."
             )
         elif "Unsupported URL" in msg:
             friendly = "Unsupported video URL. Please verify the link or upload the local video file directly."
