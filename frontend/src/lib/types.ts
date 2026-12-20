@@ -244,3 +244,43 @@ export interface AuthResponse {
   token_type: string;
   user: User;
 }
+
+export interface BillingPack {
+  id: string;
+  name: string;
+  price_usd: number;
+  amount_cents: number;
+  credits: number;
+  description: string;
+}
+
+export interface BillingPlansResponse {
+  daily_free: {
+    id: string;
+    name: string;
+    price_usd: number;
+    daily_limit: number;
+    description: string;
+  };
+  packs: BillingPack[];
+  stripe_configured: boolean;
+}
+
+export interface CreditPurchase {
+  id: string;
+  pack_id: string;
+  credits: number;
+  amount_cents: number;
+  status: string;
+  created_at: string;
+}
+
+export interface BillingStatus {
+  plan: string;
+  daily_free_limit: number;
+  daily_free_remaining: number;
+  paid_credits: number;
+  total_available: number;
+  stripe_configured: boolean;
+  purchases?: CreditPurchase[];
+}

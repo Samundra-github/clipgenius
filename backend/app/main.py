@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
 from app.database import SessionLocal, init_db
-from app.routers import analysis, auth, clips, exports, health, projects, settings as settings_router, tasks, templates, uploads, video
+from app.routers import analysis, auth, billing, clips, exports, health, projects, settings as settings_router, tasks, templates, uploads, video
 from app.routers.templates import seed_builtin_templates
 from app.services.ai_analysis import run_analyze_project_task
 from app.services.crop_tracker import run_track_crops_task
@@ -55,6 +55,7 @@ app.add_middleware(
 )
 
 app.include_router(auth.router)
+app.include_router(billing.router)
 
 app.include_router(health.router)
 app.include_router(projects.router)

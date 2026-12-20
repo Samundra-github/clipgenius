@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Clapperboard,
+  CreditCard,
   FolderKanban,
   LayoutDashboard,
   Layers,
@@ -17,7 +18,7 @@ import {
   User as UserIcon,
 } from "lucide-react";
 import { api, getAuthToken, setAuthToken } from "@/lib/api";
-import type { User } from "@/lib/types";
+import type { BillingStatus, User } from "@/lib/types";
 
 const NAV_ITEMS = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
@@ -26,6 +27,7 @@ const NAV_ITEMS = [
   { href: "/clips", label: "AI Clips", icon: Sparkles },
   { href: "/editor", label: "Video Editor", icon: Scissors },
   { href: "/templates", label: "Templates", icon: Layers },
+  { href: "/pricing", label: "Pricing & Credits", icon: CreditCard },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
@@ -33,18 +35,24 @@ export default function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
+  const [billing, setBilling] = useState<BillingStatus | null>(null);
 
   useEffect(() => {
     const syncUser = () => {
       if (!getAuthToken()) {
         setUser(null);
+        setBilling(null);
         return;
       }
       api
         .me()
-        .then(setUser)
+        .then((u) => {
+          setUser(u);
+          api.getBillingStatus().then(setBilling).catch(() => setBilling(null));
+        })
         .catch(() => {
           setUser(null);
+          setBilling(null);
         });
     };
     syncUser();
@@ -103,28 +111,42 @@ export default function Sidebar() {
 
       <div className="p-4 border-t border-borderSubtle space-y-3 text-xs text-zinc-500">
         {user ? (
-          <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-zinc-900/80 border border-zinc-800">
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="w-7 h-7 rounded-lg bg-violet-600/25 flex items-center justify-center shrink-0">
-                <UserIcon className="w-3.5 h-3.5 text-violet-300" />
-              </div>
-              <div className="min-w-0">
-                <div className="text-zinc-100 font-medium truncate">
-                  {user.name}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-zinc-900/80 border border-zinc-800">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="w-7 h-7 rounded-lg bg-violet-600/25 flex items-center justify-center shrink-0">
+                  <UserIcon className="w-3.5 h-3.5 text-violet-300" />
                 </div>
-                <div className="text-[10px] text-zinc-400 truncate">
-                  {user.email}
+                <div className="min-w-0">
+                  <div className="text-zinc-100 font-medium truncate">
+                    {user.name}
+                  </div>
+                  <div className="text-[10px] text-zinc-400 truncate">
+                    {user.email}
+                  </div>
                 </div>
               </div>
+              <button
+                type="button"
+                onClick={handleLogout}
+                title="Sign Out"
+                className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={handleLogout}
-              title="Sign Out"
-              className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-            </button>
+            {billing && (
+              <Link
+                href="/pricing"
+                className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-zinc-900/50 border border-zinc-800/80 text-[11px] text-zinc-300 hover:border-violet-500/40"
+              >
+                <span>Uses Left</span>
+                <span className="text-violet-300 font-semibold">
+                  {billing.total_available} ({billing.daily_free_remaining} free +{" "}
+                  {billing.paid_credits} paid)
+                </span>
+              </Link>
+            )}
           </div>
         ) : (
           <Link

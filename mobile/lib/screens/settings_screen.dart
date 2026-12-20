@@ -17,6 +17,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   String? _statusMsg;
   bool _connected = false;
   Map<String, dynamic>? _backendSettings;
+  Map<String, dynamic>? _billingStatus;
 
   @override
   void initState() {
@@ -39,11 +40,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
     try {
       await _api.health();
       final s = await _api.getSettings();
+      Map<String, dynamic>? b;
+      if (AppConfig.isLoggedIn) {
+        try {
+          b = await _api.getBillingStatus();
+        } catch (_) {}
+      }
       if (!mounted) return;
       setState(() {
         _connected = true;
         _statusMsg = 'Connected to ClipGenius AI backend';
         _backendSettings = s;
+        _billingStatus = b;
       });
     } catch (e) {
       if (!mounted) return;
@@ -63,11 +71,44 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final s = _backendSettings;
+    final b = _billingStatus;
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          if (b != null) ...[
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Export Credits & Plan',
+                      style:
+                          TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Daily Free: ${b['daily_free_remaining'] ?? 0}/${b['daily_free_limit'] ?? 1}  •  Paid Credits: ${b['paid_credits'] ?? 0}',
+                      style: const TextStyle(
+                        fontSize: 14,
+                        color: AppTheme.primaryLight,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Free: 1/day  •  \$1: 5 uses  •  \$5: 15 uses (top up on the web Pricing page)',
+                      style: TextStyle(fontSize: 12, color: Colors.white54),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),

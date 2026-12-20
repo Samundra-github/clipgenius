@@ -2,6 +2,8 @@ import type {
   AppSettings,
   AuthResponse,
   BackgroundTask,
+  BillingPlansResponse,
+  BillingStatus,
   ClipProject,
   DashboardStats,
   ExportRecord,
@@ -462,4 +464,16 @@ export const api = {
     req<{ ok: boolean }>("/api/auth/logout", { method: "POST" }).catch(() => ({
       ok: true,
     })),
+  getBillingPlans: () => req<BillingPlansResponse>("/api/billing/plans"),
+  getBillingStatus: () => req<BillingStatus>("/api/billing/status"),
+  createCheckout: (pack_id: string) =>
+    req<{ checkout_url: string; session_id: string }>(
+      "/api/billing/checkout",
+      { method: "POST", body: JSON.stringify({ pack_id }) }
+    ),
+  verifyCheckoutSession: (session_id: string) =>
+    req<BillingStatus>("/api/billing/verify-session", {
+      method: "POST",
+      body: JSON.stringify({ session_id }),
+    }),
 };

@@ -309,6 +309,11 @@ class ClipGeniusApi {
     return Map<String, dynamic>.from(res.data as Map);
   }
 
+  Future<Map<String, dynamic>> getBillingStatus() async {
+    final res = await _dio.get('/api/billing/status');
+    return Map<String, dynamic>.from(res.data as Map);
+  }
+
   Future<Map<String, dynamic>> updateSettings(Map<String, dynamic> patch) async {
     final res = await _dio.patch('/api/settings', data: patch);
     return Map<String, dynamic>.from(res.data as Map);

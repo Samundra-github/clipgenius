@@ -49,3 +49,14 @@ def init_db() -> None:
         if "user_id" not in cols:
             with engine.begin() as conn:
                 conn.execute(text("ALTER TABLE projects ADD COLUMN user_id VARCHAR(64)"))
+    if "users" in inspector.get_table_names():
+        ucols = {c["name"] for c in inspector.get_columns("users")}
+        with engine.begin() as conn:
+            if "plan" not in ucols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN plan VARCHAR(32) DEFAULT 'free'"))
+            if "paid_credits" not in ucols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN paid_credits INTEGER DEFAULT 0"))
+            if "daily_free_used_date" not in ucols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN daily_free_used_date VARCHAR(16)"))
+            if "daily_free_used_count" not in ucols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN daily_free_used_count INTEGER DEFAULT 0"))

@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     CORS_ORIGINS: str = "http://127.0.0.1:3000,http://localhost:3000"
     SECRET_KEY: str = ""
     JWT_EXPIRE_HOURS: int = 168
+    STRIPE_SECRET_KEY: str = ""
+    STRIPE_WEBHOOK_SECRET: str = ""
+    FRONTEND_URL: str = "https://clipforgenius.netlify.app"
 
     STORAGE_DIR: str = str(BASE_DIR / "storage")
     DATABASE_URL: str = f"sqlite:///{(BASE_DIR / 'storage' / 'clipgenius.db').as_posix()}"
