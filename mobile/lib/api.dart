@@ -10,10 +10,37 @@ class ClipGeniusApi {
   Dio get _dio => Dio(
         BaseOptions(
           baseUrl: AppConfig.serverUrl,
-          connectTimeout: const Duration(seconds: 15),
+          connectTimeout: const Duration(seconds: 25),
           receiveTimeout: const Duration(minutes: 5),
+          headers: {
+            if (AppConfig.authToken.isNotEmpty)
+              'Authorization': 'Bearer ${AppConfig.authToken}',
+          },
         ),
       );
+
+  Future<Map<String, dynamic>> login(String email, String password) async {
+    final res = await _dio.post('/api/auth/login', data: {
+      'email': email.trim(),
+      'password': password,
+    });
+    return Map<String, dynamic>.from(res.data as Map);
+  }
+
+  Future<Map<String, dynamic>> register(
+      String name, String email, String password) async {
+    final res = await _dio.post('/api/auth/register', data: {
+      'name': name.trim(),
+      'email': email.trim(),
+      'password': password,
+    });
+    return Map<String, dynamic>.from(res.data as Map);
+  }
+
+  Future<Map<String, dynamic>> me() async {
+    final res = await _dio.get('/api/auth/me');
+    return Map<String, dynamic>.from(res.data as Map);
+  }
 
   Future<Map<String, dynamic>> health() async {
     final res = await _dio.get('/api/health');

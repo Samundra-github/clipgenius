@@ -8,6 +8,7 @@ import '../api.dart';
 import '../config.dart';
 import '../models.dart';
 import '../theme.dart';
+import 'login_screen.dart';
 import 'project_screen.dart';
 import 'settings_screen.dart';
 
@@ -318,6 +319,51 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: AppConfig.isLoggedIn ? 'Account (Signed In)' : 'Sign In',
+            onPressed: () async {
+              if (AppConfig.isLoggedIn) {
+                final signOut = await showDialog<bool>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    backgroundColor: AppTheme.panel,
+                    title: const Text('Account'),
+                    content: const Text('You are currently signed in.'),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx, false),
+                        child: const Text('Close'),
+                      ),
+                      FilledButton(
+                        onPressed: () => Navigator.pop(ctx, true),
+                        child: const Text('Sign Out'),
+                      ),
+                    ],
+                  ),
+                );
+                if (signOut == true) {
+                  await AppConfig.setAuthToken(null);
+                  if (mounted) {
+                    setState(() {});
+                    _loadProjects();
+                  }
+                }
+              } else {
+                final ok = await Navigator.push<bool>(
+                  context,
+                  MaterialPageRoute(builder: (_) => const LoginScreen()),
+                );
+                if (ok == true && mounted) {
+                  setState(() {});
+                  _loadProjects();
+                }
+              }
+            },
+            icon: Icon(
+              AppConfig.isLoggedIn ? Icons.account_circle : Icons.login,
+              color: AppConfig.isLoggedIn ? AppTheme.emerald : null,
+            ),
+          ),
           IconButton(
             tooltip: 'Refresh',
             onPressed: _loadProjects,

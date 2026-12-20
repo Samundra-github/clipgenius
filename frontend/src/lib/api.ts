@@ -1,5 +1,6 @@
 import type {
   AppSettings,
+  AuthResponse,
   BackgroundTask,
   ClipProject,
   DashboardStats,
@@ -7,9 +8,47 @@ import type {
   Highlight,
   Project,
   TemplateRecord,
+  User,
 } from "./types";
 
 export const API_STORAGE_KEY = "clipgenius_api_url";
+export const AUTH_TOKEN_KEY = "clipgenius_auth_token";
+
+export function getAuthToken(): string {
+  if (typeof window === "undefined") return "";
+  return (window.localStorage.getItem(AUTH_TOKEN_KEY) || "").trim();
+}
+
+export function setAuthToken(token: string | null): void {
+  if (typeof window === "undefined") return;
+  const cleaned = (token || "").trim();
+  if (cleaned) {
+    window.localStorage.setItem(AUTH_TOKEN_KEY, cleaned);
+  } else {
+    window.localStorage.removeItem(AUTH_TOKEN_KEY);
+  }
+  window.dispatchEvent(new Event("clipgenius-auth-change"));
+}
+
+function authHeaders(): Record<string, string> {
+  const token = getAuthToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+function normalizeClientApiBase(raw: string): string {
+  const cleaned = raw.trim().replace(/\/+$/, "");
+  if (!cleaned) return "";
+  if (
+    typeof window !== "undefined" &&
+    window.location.protocol === "https:" &&
+    cleaned.startsWith("http://") &&
+    !cleaned.startsWith("http://localhost") &&
+    !cleaned.startsWith("http://127.0.0.1")
+  ) {
+    return "https://" + cleaned.slice("http://".length);
+  }
+  return cleaned;
+}
 
 export function getApiBaseOverride(): string {
   if (typeof window === "undefined") return "";
@@ -30,9 +69,9 @@ export function setApiBaseOverride(url: string): void {
 
 export function getApiBase(): string {
   const override = getApiBaseOverride();
-  if (override) return override;
+  if (override) return normalizeClientApiBase(override);
   const envUrl = (process.env.NEXT_PUBLIC_API_URL || "").trim().replace(/\/+$/, "");
-  if (envUrl) return envUrl;
+  if (envUrl) return normalizeClientApiBase(envUrl);
   if (typeof window !== "undefined") {
     const host = window.location.hostname;
     if (host === "localhost" || host === "127.0.0.1") {
@@ -79,13 +118,26 @@ export function formatTime(seconds: number): string {
 }
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${getApiBase()}${path}`, {
+  const url = `${getApiBase()}${path}`;
+  const requestInit: RequestInit = {
     ...init,
     headers: {
       ...(init?.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
+      ...authHeaders(),
       ...(init?.headers || {}),
     },
-  });
+  };
+  let res: Response;
+  try {
+    res = await fetch(url, requestInit);
+  } catch (err) {
+    if (err instanceof TypeError) {
+      await new Promise((r) => setTimeout(r, 2500));
+      res = await fetch(url, requestInit);
+    } else {
+      throw err;
+    }
+  }
   if (!res.ok) {
     let msg = `Request failed (${res.status})`;
     try {
@@ -158,7 +210,7 @@ export const api = {
         fd.append("file", blob, `chunk_${idx}.part`);
         const chunkRes = await fetch(
           `${getApiBase()}/api/uploads/${initRes.upload_id}/chunk?index=${idx}`,
-          { method: "PUT", body: fd }
+          { method: "PUT", body: fd, headers: authHeaders() }
         );
         if (chunkRes.ok) {
           uploadedBytes += end - start;
@@ -362,6 +414,7 @@ export const api = {
     const res = await fetch(`${getApiBase()}/api/clips/${clipId}/music`, {
       method: "POST",
       body: fd,
+      headers: authHeaders(),
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
@@ -394,4 +447,19 @@ export const api = {
     const q = qs.toString();
     return req<ExportRecord[]>(q ? `/api/exports?${q}` : "/api/exports");
   },
+  register: (name: string, email: string, password: string) =>
+    req<AuthResponse>("/api/auth/register", {
+      method: "POST",
+      body: JSON.stringify({ name, email, password }),
+    }),
+  login: (email: string, password: string) =>
+    req<AuthResponse>("/api/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email, password }),
+    }),
+  me: () => req<User>("/api/auth/me"),
+  logout: () =>
+    req<{ ok: boolean }>("/api/auth/logout", { method: "POST" }).catch(() => ({
+      ok: true,
+    })),
 };

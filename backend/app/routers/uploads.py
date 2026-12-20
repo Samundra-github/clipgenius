@@ -12,8 +12,9 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.database import get_db
-from app.models.entities import Project
+from app.models.entities import Project, User
 from app.routers.projects import serialize_project
+from app.services.auth_service import get_current_user_optional
 from app.schemas import (
     ChunkUploadInitRequest,
     ChunkUploadInitResponse,
@@ -34,7 +35,11 @@ router = APIRouter(prefix="/api", tags=["uploads-and-media"])
 
 
 @router.post("/uploads/init", response_model=ChunkUploadInitResponse)
-def init_chunk_upload(req: ChunkUploadInitRequest, db: Session = Depends(get_db)):
+def init_chunk_upload(
+    req: ChunkUploadInitRequest,
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user_optional),
+):
     settings = get_settings()
     try:
         validate_video_extension(req.filename)
@@ -57,6 +62,7 @@ def init_chunk_upload(req: ChunkUploadInitRequest, db: Session = Depends(get_db)
     else:
         clean_title = req.project_name.strip() if req.project_name else Path(req.filename).stem
         proj = Project(
+            user_id=current_user.id if current_user else None,
             name=clean_title[:200] or "Untitled Project",
             source_type="upload",
             original_filename=sanitize_filename(req.filename),
@@ -231,13 +237,18 @@ async def direct_upload(
 
 
 @router.post("/projects/import-url")
-def import_video_url(req: ImportUrlRequest, db: Session = Depends(get_db)):
+def import_video_url(
+    req: ImportUrlRequest,
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user_optional),
+):
     try:
         valid_url = validate_import_url(req.url)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
     proj = Project(
+        user_id=current_user.id if current_user else None,
         name=(req.name or f"Import {valid_url[:40]}").strip(),
         source_type="url",
         source_url=valid_url,

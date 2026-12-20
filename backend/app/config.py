@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     PORT: int = 8010
     DEBUG: bool = False
     CORS_ORIGINS: str = "http://127.0.0.1:3000,http://localhost:3000"
+    SECRET_KEY: str = ""
+    JWT_EXPIRE_HOURS: int = 168
 
     STORAGE_DIR: str = str(BASE_DIR / "storage")
     DATABASE_URL: str = f"sqlite:///{(BASE_DIR / 'storage' / 'clipgenius.db').as_posix()}"

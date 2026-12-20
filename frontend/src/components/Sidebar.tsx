@@ -1,17 +1,23 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Clapperboard,
   FolderKanban,
   LayoutDashboard,
   Layers,
+  LogIn,
+  LogOut,
   PlusCircle,
   Scissors,
   Settings,
   Sparkles,
+  User as UserIcon,
 } from "lucide-react";
+import { api, getAuthToken, setAuthToken } from "@/lib/api";
+import type { User } from "@/lib/types";
 
 const NAV_ITEMS = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
@@ -25,6 +31,33 @@ const NAV_ITEMS = [
 
 export default function Sidebar() {
   const pathname = usePathname();
+  const router = useRouter();
+  const [user, setUser] = useState<User | null>(null);
+
+  useEffect(() => {
+    const syncUser = () => {
+      if (!getAuthToken()) {
+        setUser(null);
+        return;
+      }
+      api
+        .me()
+        .then(setUser)
+        .catch(() => {
+          setUser(null);
+        });
+    };
+    syncUser();
+    window.addEventListener("clipgenius-auth-change", syncUser);
+    return () => window.removeEventListener("clipgenius-auth-change", syncUser);
+  }, []);
+
+  const handleLogout = async () => {
+    await api.logout();
+    setAuthToken(null);
+    setUser(null);
+    router.push("/login");
+  };
 
   return (
     <aside className="w-64 shrink-0 border-r border-borderSubtle bg-[#0c0c12] flex flex-col min-h-screen">
@@ -68,7 +101,40 @@ export default function Sidebar() {
         })}
       </nav>
 
-      <div className="p-4 border-t border-borderSubtle text-xs text-zinc-500">
+      <div className="p-4 border-t border-borderSubtle space-y-3 text-xs text-zinc-500">
+        {user ? (
+          <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-zinc-900/80 border border-zinc-800">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="w-7 h-7 rounded-lg bg-violet-600/25 flex items-center justify-center shrink-0">
+                <UserIcon className="w-3.5 h-3.5 text-violet-300" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-zinc-100 font-medium truncate">
+                  {user.name}
+                </div>
+                <div className="text-[10px] text-zinc-400 truncate">
+                  {user.email}
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleLogout}
+              title="Sign Out"
+              className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        ) : (
+          <Link
+            href="/login"
+            className="flex items-center justify-center gap-2 w-full py-2 px-3 rounded-xl bg-violet-600/20 hover:bg-violet-600/30 border border-violet-500/30 text-violet-200 font-medium transition-colors"
+          >
+            <LogIn className="w-3.5 h-3.5" />
+            Sign In / Register
+          </Link>
+        )}
         <div className="flex items-center justify-between">
           <span>Engine</span>
           <span className="text-emerald-400 font-medium">FFmpeg + AI</span>

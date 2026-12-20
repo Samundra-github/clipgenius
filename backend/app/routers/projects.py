@@ -1,14 +1,15 @@
 import shutil
 from pathlib import Path
-from typing import List
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.database import get_db
-from app.models.entities import BackgroundTask, ClipProject, ExportRecord, Highlight, Project
+from app.models.entities import BackgroundTask, ClipProject, ExportRecord, Highlight, Project, User
+from app.services.auth_service import get_current_user_optional
 from app.schemas import (
     DashboardStatsOut,
     ExportOut,
@@ -55,8 +56,14 @@ def serialize_project(db: Session, p: Project) -> ProjectOut:
 
 
 @router.get("/dashboard/stats", response_model=DashboardStatsOut)
-def get_dashboard_stats(db: Session = Depends(get_db)):
-    total_projects = db.query(func.count(Project.id)).scalar() or 0
+def get_dashboard_stats(
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user_optional),
+):
+    proj_q = db.query(Project)
+    if current_user is not None:
+        proj_q = proj_q.filter(or_(Project.user_id == current_user.id, Project.user_id.is_(None)))
+    total_projects = proj_q.count()
     total_highlights = db.query(func.count(Highlight.id)).scalar() or 0
     total_clips = db.query(func.count(ClipProject.id)).scalar() or 0
     total_exports = db.query(func.count(ExportRecord.id)).scalar() or 0
@@ -66,7 +73,7 @@ def get_dashboard_stats(db: Session = Depends(get_db)):
         .order_by(BackgroundTask.created_at.desc())
         .all()
     )
-    recent_projs = db.query(Project).order_by(Project.updated_at.desc()).limit(6).all()
+    recent_projs = proj_q.order_by(Project.updated_at.desc()).limit(6).all()
     recent_exps = db.query(ExportRecord).order_by(ExportRecord.created_at.desc()).limit(6).all()
 
     exp_outs: List[ExportOut] = []
@@ -109,14 +116,25 @@ def get_dashboard_stats(db: Session = Depends(get_db)):
 
 
 @router.get("/projects", response_model=List[ProjectOut])
-def list_projects(db: Session = Depends(get_db)):
-    rows = db.query(Project).order_by(Project.updated_at.desc()).all()
+def list_projects(
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user_optional),
+):
+    q = db.query(Project)
+    if current_user is not None:
+        q = q.filter(or_(Project.user_id == current_user.id, Project.user_id.is_(None)))
+    rows = q.order_by(Project.updated_at.desc()).all()
     return [serialize_project(db, p) for p in rows]
 
 
 @router.post("/projects", response_model=ProjectOut)
-def create_project(req: ProjectCreateRequest, db: Session = Depends(get_db)):
+def create_project(
+    req: ProjectCreateRequest,
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user_optional),
+):
     proj = Project(
+        user_id=current_user.id if current_user else None,
         name=req.name.strip(),
         source_type=req.source_type,
         source_url=req.source_url,

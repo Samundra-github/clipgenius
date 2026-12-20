@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
 from app.database import SessionLocal, init_db
-from app.routers import analysis, clips, exports, health, projects, settings as settings_router, tasks, templates, uploads, video
+from app.routers import analysis, auth, clips, exports, health, projects, settings as settings_router, tasks, templates, uploads, video
 from app.routers.templates import seed_builtin_templates
 from app.services.ai_analysis import run_analyze_project_task
 from app.services.crop_tracker import run_track_crops_task
@@ -48,10 +48,13 @@ app_settings = get_settings()
 app.add_middleware(
     CORSMiddleware,
     allow_origins=app_settings.cors_origin_list,
+    allow_origin_regex=r"^https://.*\.netlify\.app$|^https://.*\.vercel\.app$|^http://(localhost|127\.0\.0\.1)(:\d+)?$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(auth.router)
 
 app.include_router(health.router)
 app.include_router(projects.router)

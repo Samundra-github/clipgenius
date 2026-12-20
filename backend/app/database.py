@@ -1,4 +1,4 @@
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 from app.config import get_settings
@@ -43,3 +43,9 @@ def get_db():
 def init_db() -> None:
     import app.models.entities  # noqa: F401
     Base.metadata.create_all(bind=engine)
+    inspector = inspect(engine)
+    if "projects" in inspector.get_table_names():
+        cols = {c["name"] for c in inspector.get_columns("projects")}
+        if "user_id" not in cols:
+            with engine.begin() as conn:
+                conn.execute(text("ALTER TABLE projects ADD COLUMN user_id VARCHAR(64)"))

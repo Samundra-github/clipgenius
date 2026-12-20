@@ -23,6 +23,7 @@ storage/temp/*
 storage/*.db
 storage/*.db-shm
 storage/*.db-wal
+storage/.jwt_secret
 !storage/uploads/.gitkeep
 !storage/frames/.gitkeep
 !storage/audio/.gitkeep
