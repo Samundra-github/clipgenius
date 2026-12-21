@@ -1,4 +1,5 @@
 import logging
+import shutil
 from pathlib import Path
 from typing import Callable, Dict, Any
 from urllib.parse import urlparse
@@ -94,6 +95,10 @@ def run_url_import_task(
             "no_warnings": True,
             "progress_hooks": [_hook],
         }
+        node_bin = shutil.which("node")
+        if node_bin:
+            ydl_opts["js_runtimes"] = {"deno": {"path": None}, "node": {"path": node_bin}}
+            ydl_opts["remote_components"] = ["ejs:github"]
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             info = ydl.extract_info(url, download=True)
             if not info:
