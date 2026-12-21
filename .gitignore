@@ -49,3 +49,4 @@ mobile/ios/.symlinks/
 *.aab
 *.jks
 *.keystore
+tools/
