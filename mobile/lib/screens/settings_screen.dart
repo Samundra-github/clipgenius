@@ -91,16 +91,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Daily Free: ${b['daily_free_remaining'] ?? 0}/${b['daily_free_limit'] ?? 1}  •  Paid Credits: ${b['paid_credits'] ?? 0}',
+                      'Free Exports: ${b['free_exports_remaining'] ?? 0}/${b['free_exports_limit'] ?? 1}  •  Paid Credits: ${b['paid_credits'] ?? 0}  •  Daily Analysis: ${(b['paid_credits'] ?? 0) > 0 ? 'Unlimited' : '${b['daily_analysis_remaining'] ?? 0}/${b['daily_analysis_limit'] ?? 1}'}',
                       style: const TextStyle(
-                        fontSize: 14,
+                        fontSize: 13,
                         color: AppTheme.primaryLight,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                     const SizedBox(height: 6),
                     const Text(
-                      'Free: 1/day  •  \$1: 5 uses  •  \$5: 15 uses (top up on the web Pricing page)',
+                      'Free: 1 analysis/day + 1 export  •  Basic: \$3 (10 exports)  •  Premium: \$7 (30 exports)',
                       style: TextStyle(fontSize: 12, color: Colors.white54),
                     ),
                   ],

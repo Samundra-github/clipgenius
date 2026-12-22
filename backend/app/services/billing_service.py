@@ -9,24 +9,25 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.models.entities import CreditPurchase, User
 
-DAILY_FREE_LIMIT = 1
+DAILY_FREE_ANALYSIS_LIMIT = 1
+LIFETIME_FREE_EXPORT_LIMIT = 1
 
 CREDIT_PACKS: Dict[str, Dict[str, Any]] = {
-    "pack_5": {
-        "id": "pack_5",
-        "name": "Starter Pack",
-        "price_usd": 1.0,
-        "amount_cents": 100,
-        "credits": 5,
-        "description": "5 clip exports — never expire",
+    "basic": {
+        "id": "basic",
+        "name": "Basic",
+        "price_usd": 3.0,
+        "amount_cents": 300,
+        "credits": 10,
+        "description": "10 clip exports + unlimited daily AI analysis",
     },
-    "pack_15": {
-        "id": "pack_15",
-        "name": "Creator Pack",
-        "price_usd": 5.0,
-        "amount_cents": 500,
-        "credits": 15,
-        "description": "15 clip exports — never expire",
+    "premium": {
+        "id": "premium",
+        "name": "Premium",
+        "price_usd": 7.0,
+        "amount_cents": 700,
+        "credits": 30,
+        "description": "30 clip exports + unlimited daily AI analysis",
     },
 }
 
@@ -43,31 +44,56 @@ def get_usage_status(user: User) -> Dict[str, Any]:
         if user.daily_free_used_date == today
         else 0
     )
-    daily_free_remaining = max(0, DAILY_FREE_LIMIT - used_today)
     paid_credits = max(0, int(user.paid_credits or 0))
+    daily_analysis_remaining = (
+        999 if paid_credits > 0 else max(0, DAILY_FREE_ANALYSIS_LIMIT - used_today)
+    )
+    free_exports_used = max(0, int(user.free_exports_used or 0))
+    free_exports_remaining = max(0, LIFETIME_FREE_EXPORT_LIMIT - free_exports_used)
     return {
         "plan": user.plan or "free",
-        "daily_free_limit": DAILY_FREE_LIMIT,
-        "daily_free_remaining": daily_free_remaining,
+        "daily_analysis_limit": DAILY_FREE_ANALYSIS_LIMIT,
+        "daily_analysis_remaining": daily_analysis_remaining,
+        "free_exports_limit": LIFETIME_FREE_EXPORT_LIMIT,
+        "free_exports_remaining": free_exports_remaining,
         "paid_credits": paid_credits,
-        "total_available": daily_free_remaining + paid_credits,
+        "total_exports_available": free_exports_remaining + paid_credits,
         "stripe_configured": bool(settings.STRIPE_SECRET_KEY.strip()),
     }
 
 
-def consume_use(db: Session, user: User) -> str:
+def consume_daily_analysis(db: Session, user: User) -> str:
+    if int(user.paid_credits or 0) > 0:
+        return "paid_unlimited"
     today = _today_utc()
     used_today = (
         int(user.daily_free_used_count or 0)
         if user.daily_free_used_date == today
         else 0
     )
-    if used_today < DAILY_FREE_LIMIT:
+    if used_today < DAILY_FREE_ANALYSIS_LIMIT:
         user.daily_free_used_date = today
         user.daily_free_used_count = used_today + 1
         db.commit()
         db.refresh(user)
         return "daily_free"
+
+    raise HTTPException(
+        status_code=402,
+        detail=(
+            "You've used your 1 free AI analysis for today. "
+            "Upgrade to Basic ($3) or Premium ($7) for unlimited daily analysis and more exports."
+        ),
+    )
+
+
+def consume_export(db: Session, user: User) -> str:
+    used_free = max(0, int(user.free_exports_used or 0))
+    if used_free < LIFETIME_FREE_EXPORT_LIMIT:
+        user.free_exports_used = used_free + 1
+        db.commit()
+        db.refresh(user)
+        return "lifetime_free_export"
 
     if int(user.paid_credits or 0) > 0:
         user.paid_credits = int(user.paid_credits or 0) - 1
@@ -78,8 +104,8 @@ def consume_use(db: Session, user: User) -> str:
     raise HTTPException(
         status_code=402,
         detail=(
-            "You've used your 1 free daily export and have 0 credits left. "
-            "Buy 5 uses for $1 or 15 uses for $5 on the Pricing page."
+            "You've used your 1 free export. "
+            "Upgrade to Basic ($3 for 10 exports) or Premium ($7 for 30 exports) on the Pricing page."
         ),
     )
 
@@ -98,7 +124,7 @@ def fulfill_purchase(db: Session, stripe_session_id: str) -> Optional[CreditPurc
     user = db.get(User, purchase.user_id)
     if user:
         user.paid_credits = int(user.paid_credits or 0) + int(purchase.credits)
-        user.plan = "credits"
+        user.plan = purchase.pack_id
 
     purchase.status = "completed"
     purchase.completed_at = datetime.now(timezone.utc)

@@ -1,5 +1,6 @@
 import type {
   AppSettings,
+  AuthConfig,
   AuthResponse,
   BackgroundTask,
   BillingPlansResponse,
@@ -182,7 +183,7 @@ export const api = {
     projectName: string,
     onProgress: (pct: number, speedMBs: number, uploadedBytes: number) => void
   ): Promise<Project> {
-    const chunkSize = 64 * 1024 * 1024; // 64 MB chunks for large multi-GB recordings
+    const chunkSize = 8 * 1024 * 1024; // 8 MB chunks for reliable remote/tunnel uploads
     const totalChunks = Math.max(1, Math.ceil(file.size / chunkSize));
     const initRes = await req<{ upload_id: string; project_id: string }>(
       "/api/uploads/init",
@@ -200,7 +201,7 @@ export const api = {
     const startTime = performance.now();
     let uploadedBytes = 0;
     let nextIndex = 0;
-    const concurrency = Math.min(4, totalChunks);
+    const concurrency = Math.min(2, totalChunks);
 
     const uploadOne = async (idx: number) => {
       const start = idx * chunkSize;
@@ -449,6 +450,12 @@ export const api = {
     const q = qs.toString();
     return req<ExportRecord[]>(q ? `/api/exports?${q}` : "/api/exports");
   },
+  getAuthConfig: () => req<AuthConfig>("/api/auth/config"),
+  googleLogin: (id_token: string) =>
+    req<AuthResponse>("/api/auth/google", {
+      method: "POST",
+      body: JSON.stringify({ id_token }),
+    }),
   register: (name: string, email: string, password: string) =>
     req<AuthResponse>("/api/auth/register", {
       method: "POST",

@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     STRIPE_SECRET_KEY: str = ""
     STRIPE_WEBHOOK_SECRET: str = ""
     FRONTEND_URL: str = "https://clipforgenius.netlify.app"
+    GOOGLE_CLIENT_ID: str = ""
+    REQUIRE_GOOGLE_VERIFICATION: bool = True
 
     STORAGE_DIR: str = str(BASE_DIR / "storage")
     DATABASE_URL: str = f"sqlite:///{(BASE_DIR / 'storage' / 'clipgenius.db').as_posix()}"
@@ -47,7 +49,7 @@ class Settings(BaseSettings):
     OPENAI_API_KEY: str = ""
     OPENAI_MODEL: str = "gpt-4o-mini"
     GEMINI_API_KEY: str = ""
-    GEMINI_MODEL: str = "gemini-2.0-flash"
+    GEMINI_MODEL: str = "gemini-2.5-flash"
     ANTHROPIC_API_KEY: str = ""
     ANTHROPIC_MODEL: str = "claude-3-5-haiku-latest"
     OLLAMA_HOST: str = ""

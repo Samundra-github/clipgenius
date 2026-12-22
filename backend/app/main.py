@@ -67,3 +67,8 @@ app.include_router(exports.router)
 app.include_router(tasks.router)
 app.include_router(templates.router)
 app.include_router(settings_router.router)
+
+
+@app.get("/")
+def root():
+    return {"app": "ClipGenius AI", "status": "ok"}

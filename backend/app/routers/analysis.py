@@ -4,7 +4,9 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.database import get_db
-from app.models.entities import Highlight, Project, TranscriptSegment
+from app.models.entities import Highlight, Project, TranscriptSegment, User
+from app.services.auth_service import get_verified_user
+from app.services.billing_service import consume_daily_analysis
 from app.schemas import (
     AnalyzeRequest,
     HighlightCreateRequest,
@@ -46,12 +48,14 @@ def analyze_project(
     project_id: str,
     req: AnalyzeRequest,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_verified_user),
 ):
     proj = db.get(Project, project_id)
     if not proj:
         raise HTTPException(status_code=404, detail="Project not found")
     if not proj.file_path:
         raise HTTPException(status_code=400, detail="Project has no uploaded video")
+    consume_daily_analysis(db, current_user)
     return submit_task(
         task_type="analyze_video",
         project_id=project_id,

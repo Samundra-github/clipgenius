@@ -7,6 +7,7 @@ import time
 from typing import Any, Dict, Optional
 
 from fastapi import Depends, Header, HTTPException
+import httpx
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
@@ -120,3 +121,61 @@ def get_current_user(
     if not user:
         raise HTTPException(status_code=401, detail="Authentication required")
     return user
+
+
+def get_verified_user(
+    user: User = Depends(get_current_user),
+) -> User:
+    settings = get_settings()
+    if settings.REQUIRE_GOOGLE_VERIFICATION and not user.email_verified:
+        raise HTTPException(
+            status_code=403,
+            detail="Strict Google verification is required. Please sign in with a verified Google account.",
+        )
+    return user
+
+
+def verify_google_id_token(id_token: str) -> Dict[str, Any]:
+    settings = get_settings()
+    expected_aud = settings.GOOGLE_CLIENT_ID.strip()
+    if not expected_aud:
+        raise HTTPException(
+            status_code=503,
+            detail="Google Sign-In is not configured yet. Set GOOGLE_CLIENT_ID on the backend server.",
+        )
+    token = id_token.strip()
+    if not token:
+        raise HTTPException(status_code=400, detail="Missing Google ID token.")
+
+    try:
+        resp = httpx.get(
+            "https://oauth2.googleapis.com/tokeninfo",
+            params={"id_token": token},
+            timeout=15.0,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Could not reach Google verification service: {exc}") from exc
+
+    if resp.status_code != 200:
+        raise HTTPException(status_code=401, detail="Invalid or expired Google credential.")
+
+    info = resp.json()
+    aud = str(info.get("aud") or "")
+    iss = str(info.get("iss") or "")
+    email = str(info.get("email") or "").strip().lower()
+    email_verified = str(info.get("email_verified") or "").lower() == "true" or info.get("email_verified") is True
+    sub = str(info.get("sub") or "").strip()
+
+    if aud != expected_aud:
+        raise HTTPException(status_code=401, detail="Google token audience mismatch.")
+    if iss not in ("accounts.google.com", "https://accounts.google.com"):
+        raise HTTPException(status_code=401, detail="Invalid Google token issuer.")
+    if not email or not email_verified or not sub:
+        raise HTTPException(status_code=403, detail="Your Google account email must be verified.")
+
+    return {
+        "sub": sub,
+        "email": email,
+        "name": str(info.get("name") or email.split("@")[0]).strip(),
+        "email_verified": True,
+    }

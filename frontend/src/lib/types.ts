@@ -236,7 +236,14 @@ export interface User {
   id: string;
   email: string;
   name: string;
+  email_verified?: boolean;
+  auth_provider?: string;
   created_at: string;
+}
+
+export interface AuthConfig {
+  google_client_id: string;
+  require_google_verification: boolean;
 }
 
 export interface AuthResponse {
@@ -259,7 +266,8 @@ export interface BillingPlansResponse {
     id: string;
     name: string;
     price_usd: number;
-    daily_limit: number;
+    daily_analysis_limit: number;
+    free_exports_limit: number;
     description: string;
   };
   packs: BillingPack[];
@@ -277,10 +285,12 @@ export interface CreditPurchase {
 
 export interface BillingStatus {
   plan: string;
-  daily_free_limit: number;
-  daily_free_remaining: number;
+  daily_analysis_limit: number;
+  daily_analysis_remaining: number;
+  free_exports_limit: number;
+  free_exports_remaining: number;
   paid_credits: number;
-  total_available: number;
+  total_exports_available: number;
   stripe_configured: boolean;
   purchases?: CreditPurchase[];
 }

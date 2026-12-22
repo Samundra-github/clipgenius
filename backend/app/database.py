@@ -60,3 +60,11 @@ def init_db() -> None:
                 conn.execute(text("ALTER TABLE users ADD COLUMN daily_free_used_date VARCHAR(16)"))
             if "daily_free_used_count" not in ucols:
                 conn.execute(text("ALTER TABLE users ADD COLUMN daily_free_used_count INTEGER DEFAULT 0"))
+            if "google_sub" not in ucols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN google_sub VARCHAR(128)"))
+            if "email_verified" not in ucols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN email_verified BOOLEAN DEFAULT 0"))
+            if "auth_provider" not in ucols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN auth_provider VARCHAR(32) DEFAULT 'google'"))
+            if "free_exports_used" not in ucols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN free_exports_used INTEGER DEFAULT 0"))

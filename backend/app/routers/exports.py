@@ -9,8 +9,8 @@ from app.database import get_db
 from app.models.entities import ClipProject, ExportRecord, Project, User
 from app.routers.uploads import _stream_file_range
 from app.schemas import ExportOut, ExportRequest, TaskOut
-from app.services.auth_service import get_current_user_optional
-from app.services.billing_service import consume_use
+from app.services.auth_service import get_verified_user
+from app.services.billing_service import consume_export
 from app.services.render_engine import resolve_export_preset
 from app.workers.dispatcher import submit_task
 
@@ -46,14 +46,8 @@ def export_clip(
     clip_id: str,
     req: ExportRequest,
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(get_current_user_optional),
+    current_user: User = Depends(get_verified_user),
 ):
-    if current_user is None:
-        raise HTTPException(
-            status_code=401,
-            detail="Please sign in to export clips. Free accounts include 1 free export per day.",
-        )
-
     clip = db.get(ClipProject, clip_id)
     if not clip:
         raise HTTPException(status_code=404, detail="Clip not found")
@@ -61,7 +55,7 @@ def export_clip(
     if not proj or not proj.file_path:
         raise HTTPException(status_code=400, detail="Project source video missing")
 
-    consume_use(db, current_user)
+    consume_export(db, current_user)
 
     settings = get_settings()
     cfg = resolve_export_preset(

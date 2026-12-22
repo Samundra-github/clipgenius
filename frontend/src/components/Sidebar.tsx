@@ -140,9 +140,9 @@ export default function Sidebar() {
                 href="/pricing"
                 className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-zinc-900/50 border border-zinc-800/80 text-[11px] text-zinc-300 hover:border-violet-500/40"
               >
-                <span>Uses Left</span>
+                <span>Exports Left</span>
                 <span className="text-violet-300 font-semibold">
-                  {billing.total_available} ({billing.daily_free_remaining} free +{" "}
+                  {billing.total_exports_available} ({billing.free_exports_remaining} free +{" "}
                   {billing.paid_credits} paid)
                 </span>
               </Link>

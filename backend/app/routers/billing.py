@@ -13,7 +13,8 @@ from app.models.entities import CreditPurchase, User
 from app.services.auth_service import get_current_user
 from app.services.billing_service import (
     CREDIT_PACKS,
-    DAILY_FREE_LIMIT,
+    DAILY_FREE_ANALYSIS_LIMIT,
+    LIFETIME_FREE_EXPORT_LIMIT,
     fulfill_purchase,
     get_usage_status,
     verify_stripe_webhook_signature,
@@ -36,10 +37,11 @@ def get_plans() -> Dict[str, Any]:
     return {
         "daily_free": {
             "id": "free",
-            "name": "Free Daily",
+            "name": "Free",
             "price_usd": 0.0,
-            "daily_limit": DAILY_FREE_LIMIT,
-            "description": "1 free clip export every day (resets daily at UTC midnight)",
+            "daily_analysis_limit": DAILY_FREE_ANALYSIS_LIMIT,
+            "free_exports_limit": LIFETIME_FREE_EXPORT_LIMIT,
+            "description": "1 free AI analysis every day + 1 free clip export total",
         },
         "packs": list(CREDIT_PACKS.values()),
         "stripe_configured": bool(settings.STRIPE_SECRET_KEY.strip()),
